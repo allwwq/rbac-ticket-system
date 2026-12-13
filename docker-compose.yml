@@ -1,0 +1,39 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-tickets}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_demo}
+      POSTGRES_DB: ${POSTGRES_DB:-tickets}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://tickets:local_demo@db:5432/tickets}
+      SECRET_KEY: ${SECRET_KEY:-}
+      HASH_SCHEME: ${HASH_SCHEME:-argon2id}
+      APP_ENV: ${APP_ENV:-development}
+      ARGON2_TIME_COST: ${ARGON2_TIME_COST:-3}
+      ARGON2_MEMORY_COST: ${ARGON2_MEMORY_COST:-65536}
+      ARGON2_PARALLELISM: ${ARGON2_PARALLELISM:-2}
+      PORT: ${PORT:-8000}
+    ports:
+      - "127.0.0.1:8000:${PORT:-8000}"
+  frontend:
+    build: ./frontend
+    depends_on: [backend]
+    environment:
+      PORT: ${PORT:-8000}
+    ports:
+      - "127.0.0.1:3000:80"
+volumes:
+  pgdata:
